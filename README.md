@@ -1,6 +1,6 @@
 <div align="center">
 
-# GCMDL — Global Crypto Market Dynamics & Liquidity 2026
+# GCMDL - Global Crypto Market Dynamics & Liquidity 2026
 ### 1,000-Asset Empirical Telemetry, Microstructural Turnover Regimes & Tail-Risk Catastrophic Drawdown Forecasting
 
 <br/>
@@ -194,7 +194,7 @@ Cross-sectional distribution of 1,000 digital assets across Market Cap Tiers, 24
 
 ---
 
-### 2. Confusion Matrix — Turnover Regime Classification
+### 2. Confusion Matrix - Turnover Regime Classification
 Normalized out-of-fold confusion matrix demonstrating near-zero boundary misclassification.
 
 <p align="center">
@@ -277,7 +277,7 @@ python predict.py --symbol SOL
 ### Sample Output:
 ```
 ================================================================================
-           GCMDL — Single Asset Microstructure Triage Report
+           GCMDL - Single Asset Microstructure Triage Report
 ================================================================================
 Symbol: BTC | Name: Bitcoin | Global Rank: #1
 Current Spot Price: $82,410.00 USD
@@ -418,6 +418,6 @@ If you utilize this benchmark or codebase in academic or industrial research, pl
 ---
 
 <div align="center">
-<sub>Built with precision by <b>ElmasCore</b> — "From Data to Systems"</sub>
+<sub>Built with precision by <b>ElmasCore</b> - "From Data to Systems"</sub>
 </div>
 
