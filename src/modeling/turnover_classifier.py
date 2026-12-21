@@ -15,7 +15,11 @@ from sklearn.metrics import (
 from sklearn.model_selection import StratifiedKFold
 from src.core.config import ModelConfig
 from src.core.types import ClassificationMetrics, FeatureMatrix
-from src.feature_engineering.encoder import TURNOVER_INVERSE_MAPPING
+from src.feature_engineering.encoder import (
+    TURNOVER_INVERSE_MAPPING,
+    expand_importances,
+    task_feature_indices,
+)
 
 
 def train_turnover_regime_classifier(
@@ -31,7 +35,8 @@ def train_turnover_regime_classifier(
     Returns:
         Tuple: (ClassificationMetrics, oof_probabilities, feature_importances)
     """
-    x = data.features.values
+    cols = task_feature_indices(data.feature_names, "turnover")
+    x = data.features.values[:, cols]
     y = data.target_turnover
     n_samples, n_classes = len(y), len(np.unique(y))
 
@@ -110,9 +115,11 @@ def train_turnover_regime_classifier(
     )
 
     importances = {
-        "lightgbm": lgb_importances,
-        "catboost": cb_importances,
-        "mean_importance": 0.5 * (lgb_importances + cb_importances),
+        "lightgbm": expand_importances(lgb_importances, cols, data.features.shape[1]),
+        "catboost": expand_importances(cb_importances, cols, data.features.shape[1]),
+        "mean_importance": expand_importances(
+            0.5 * (lgb_importances + cb_importances), cols, data.features.shape[1]
+        ),
     }
 
     return metrics, oof_probs, importances

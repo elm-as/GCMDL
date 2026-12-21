@@ -35,6 +35,34 @@ ENGINEERED_FEATURE_COLUMNS: Tuple[str, ...] = (
 )
 
 
+# Features that define a target cannot predict it. The turnover regime is cut on
+# volume / market cap, so every volume-based feature is withheld from that task
+# (volume / FDV times FDV / market cap rebuilds the ratio exactly). The tail-risk
+# label is the drawdown from the all-time high, so its depth is withheld there.
+TASK_EXCLUDED_FEATURES: Dict[str, Tuple[str, ...]] = {
+    "turnover": (
+        "log_volume_24h",
+        "turnover_ratio",
+        "amihud_illiquidity_proxy",
+        "volume_to_fdv_ratio",
+    ),
+    "tail_risk": ("ath_drawdown_depth",),
+}
+
+
+def task_feature_indices(feature_names: Tuple[str, ...], task: str) -> np.ndarray:
+    """Column positions a task may use, excluding the features that define its target."""
+    excluded = set(TASK_EXCLUDED_FEATURES[task])
+    return np.array([i for i, name in enumerate(feature_names) if name not in excluded])
+
+
+def expand_importances(values: np.ndarray, indices: np.ndarray, n_features: int) -> np.ndarray:
+    """Place task importances back on the full feature list, zero for withheld features."""
+    full = np.zeros(n_features, dtype=np.float64)
+    full[indices] = values
+    return full
+
+
 def encode_feature_matrix(df: pd.DataFrame) -> FeatureMatrix:
     """Build clean FeatureMatrix containing predictors, targets, and identifiers.
 

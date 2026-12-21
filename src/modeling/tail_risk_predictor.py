@@ -15,6 +15,7 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedKFold
 from src.core.config import ModelConfig
+from src.feature_engineering.encoder import expand_importances, task_feature_indices
 from src.core.types import FeatureMatrix, TailRiskMetrics
 
 
@@ -31,7 +32,8 @@ def train_tail_risk_predictor(
     Returns:
         Tuple: (TailRiskMetrics, oof_probabilities, mean_shap_values, importances)
     """
-    x = data.features.values
+    cols = task_feature_indices(data.feature_names, "tail_risk")
+    x = data.features.values[:, cols]
     y = data.target_tail_risk
     n_samples = len(y)
 
@@ -113,5 +115,6 @@ def train_tail_risk_predictor(
         recall_array=recalls,
     )
 
-    return metrics, oof_probs, shap_vals, lgb_importances
+    full_importances = expand_importances(lgb_importances, cols, data.features.shape[1])
+    return metrics, oof_probs, shap_vals, full_importances
 

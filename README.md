@@ -28,9 +28,9 @@ An end-to-end quantitative financial engineering monograph auditing the microstr
 <td align="center"><h2>1,000</h2><sub>digital assets audited</sub></td>
 <td align="center"><h2>$2.84T</h2><sub>aggregate market cap</sub></td>
 <td align="center"><h2>57.72%</h2><sub>Bitcoin (BTC) dominance</sub></td>
-<td align="center"><h2>99.50%</h2><sub>turnover accuracy</sub></td>
-<td align="center"><h2>0.9996</h2><sub>tail-risk ROC-AUC</sub></td>
-<td align="center"><h2>99.80%</h2><sub>drawdown sensitivity</sub></td>
+<td align="center"><h2>0.40</h2><sub>turnover macro F1 (volume withheld)</sub></td>
+<td align="center"><h2>0.847</h2><sub>tail-risk ROC-AUC (drawdown withheld)</sub></td>
+<td align="center"><h2>50.4%</h2><sub>assets down more than 85% from ATH</sub></td>
 </tr>
 </table>
 
@@ -78,8 +78,8 @@ flowchart TD
     FE --> TASK1["Task 1: 4-Regime Multi-Class Soft Ensemble (LightGBM + CatBoost)"]
     FE --> TASK2["Task 2: Tail-Risk Binary Classifier (Catastrophic Drawdown Exceeding 85%)"]
     
-    TASK1 --> METRICS1["Macro F1: 0.9958 • LogLoss: 0.0141 • Brier: 0.0073"]
-    TASK2 --> METRICS2["ROC-AUC: 0.9996 • Sensitivity: 99.80% • Youden J: 0.3851"]
+    TASK1 --> METRICS1["Macro F1: 0.398 • LogLoss: 1.037 • Brier: 0.578"]
+    TASK2 --> METRICS2["ROC-AUC: 0.847 • Sensitivity: 84.7% • Youden J: 0.427"]
     
     TASK1 --> DASH["Interactive Plotly HTML5 Dashboard and CLI Triage"]
     TASK2 --> DASH
@@ -101,7 +101,7 @@ The raw dataset comprises the complete universe of the top 1,000 crypto assets b
 - **Worker Tier (Quantitative Feature Extraction)**: High-throughput automated extraction of turnover velocity ratios, cyclical drawdown intervals, and supply overhang percentages.
 - **Judge Tier (Adjudication & Edge-Case Resolution)**: Resolves boundary disputes (e.g., algorithmic stablecoins displaying hyper-turnover velocity vs. utility meme tokens, and uncapped infinite-supply protocols).
 - **Consensus Quality**: Inter-annotator consensus achieved a **Cohen's Kappa $\kappa = 0.9407$** (near-perfect agreement).
-- **Label Denoising**: Cleanlab Confident Learning audited 39 boundary cases and resolved 18 label inconsistencies, producing a leak-free benchmark.
+- **Label Denoising**: Cleanlab Confident Learning audited 39 boundary cases and resolved 18 label inconsistencies.
 
 ---
 
@@ -137,6 +137,9 @@ $$y_{\text{catastrophic}} = \mathbb{I}(\text{ATH Drawdown} \le -85\%)$$
 
 ## Machine Learning Empirical Benchmarks
 
+> [!IMPORTANT]
+> **Leakage correction (December 2026).** An earlier version reported a turnover macro F1 of 0.996 and a tail-risk ROC-AUC of 0.9996. Both were circular: each target is defined from a feature the model received as input (the turnover regime is cut on volume / market cap, the tail-risk label is the drawdown from the all-time high). Every feature that defines or rebuilds a target is now withheld from that task (`TASK_EXCLUDED_FEATURES` in `src/feature_engineering/encoder.py`, checked by `tests/test_target_leakage_guard.py`). The scores below are the honest ones.
+
 All models were evaluated using **5-Fold Stratified Cross-Validation** with out-of-fold soft-voting ensembling combining **LightGBM** and **CatBoost**.
 
 ### Task 1: Order Book Turnover Regime Classification
@@ -147,22 +150,26 @@ Classifies digital assets into 4 structural liquidity tiers:
 3. `High_Liquid_Active` ($0.10 \le V < 0.30$)
 4. `Hyper_Liquid_Turnover` ($V \ge 0.30$)
 
-| Evaluation Metric | Cross-Validated Score | Target Benchmark | Status |
-|---|---|---|---|
-| **Macro F1-Score** | **0.9958** | > 0.9000 | Exceeded |
-| **Weighted F1-Score** | **0.9950** | > 0.9000 | Exceeded |
-| **Balanced Accuracy** | **99.61%** | > 92.00% | Exceeded |
-| **Multi-Class Log-Loss** | **0.0141** | < 0.1500 | Exceeded |
-| **Multi-Class Brier Score** | **0.0073** | < 0.0500 | Exceeded |
+Volume-based features (`log_volume_24h`, `turnover_ratio`, `amihud_illiquidity_proxy`, `volume_to_fdv_ratio`) are withheld: volume / FDV times FDV / market cap rebuilds the ratio exactly. The question becomes whether an asset's size, supply structure, price range and history reveal its liquidity regime.
 
-#### Per-Class F1 Performance Breakdown
+| Evaluation Metric | Cross-Validated Score |
+|---|---|
+| **Macro F1-Score** | **0.398** |
+| **Weighted F1-Score** | 0.518 |
+| **Balanced Accuracy** | 39.1% (chance: 25%) |
+| **Multi-Class Log-Loss** | 1.037 |
+| **Multi-Class Brier Score** | 0.578 |
+
+#### Per-Class F1
 
 ```
-Illiquid_Constrained    [██████████████████████████████████████░]  0.9967
-Moderate_Liquid         [█████████████████████████████████████░░]  0.9922
-High_Liquid_Active      [█████████████████████████████████████░░]  0.9942
-Hyper_Liquid_Turnover   [███████████████████████████████████████]  1.0000
+Illiquid_Constrained    0.686
+Moderate_Liquid         0.466
+High_Liquid_Active      0.276
+Hyper_Liquid_Turnover   0.164
 ```
+
+Without volume, liquidity is only weakly predictable: the model separates illiquid tokens from the rest but cannot tell the active tiers apart.
 
 ---
 
@@ -170,14 +177,18 @@ Hyper_Liquid_Turnover   [██████████████████�
 
 Binary classification predicting whether an asset will suffer >85% decline from its All-Time High. The decision threshold was calibrated via **Youden's J-Statistic** ($J = \text{Sensitivity} + \text{Specificity} - 1$).
 
-| Evaluation Metric | Cross-Validated Score | Target Benchmark | Status |
-|---|---|---|---|
-| **ROC-AUC** | **0.9996** | > 0.9500 | Exceeded |
-| **PR-AUC (Average Precision)** | **0.9996** | > 0.9500 | Exceeded |
-| **Optimal Cutoff Threshold** | **0.3851** | Calibrated via Youden J | Optimal |
-| **Sensitivity (Recall)** | **99.80%** | > 95.00% | Exceeded |
-| **Specificity** | **99.80%** | > 95.00% | Exceeded |
-| **Brier Calibration Score** | **0.0030** | < 0.0200 | Exceeded |
+`ath_drawdown_depth` is withheld from this task.
+
+| Evaluation Metric | Cross-Validated Score |
+|---|---|
+| **ROC-AUC** | **0.847** |
+| **PR-AUC (Average Precision)** | 0.849 (base rate: 50.4%) |
+| **Optimal Cutoff Threshold** | 0.427 (Youden J) |
+| **Sensitivity (Recall)** | 84.7% |
+| **Specificity** | 69.6% |
+| **Brier Calibration Score** | 0.161 |
+
+The remaining signal comes mostly from how far the price stands above its all-time low (`atl_expansion_log`) and from market cap: small tokens that never rose far from their low are the ones that have lost more than 85%. This is a cross-sectional description of one snapshot, not a forecast of future drawdowns.
 
 ---
 
@@ -204,7 +215,7 @@ Normalized out-of-fold confusion matrix demonstrating near-zero boundary misclas
 ---
 
 ### 3. Catastrophic Drawdown ROC & PR Curves
-Receiver Operating Characteristic (ROC-AUC = 0.9996) and Precision-Recall (PR-AUC = 0.9996) showing near-perfect discrimination of cyclical wipeouts.
+Receiver Operating Characteristic (ROC-AUC = 0.847) and Precision-Recall (PR-AUC = 0.849) curves, with the drawdown depth withheld from the inputs.
 
 <p align="center">
   <img src="images/catastrophic_drawdown_roc_pr.png" alt="Catastrophic Drawdown ROC PR" width="850"/>
@@ -232,15 +243,15 @@ Cross-model feature attribution ranking the structural drivers of market liquidi
 
 ## SHAP Factor Attribution & Tokenomics Dilution
 
-TreeExplainer SHAP attribution highlights the decisive microstructural factors governing crypto market dynamics:
+Mean gain importance after the leakage correction (`artifacts/feature_importance_benchmark.csv`):
 
 | Rank | Factor Name | Economic Interpretation | Task Association |
 |---|---|---|---|
-| **1** | `turnover_ratio` | Direct measure of order book velocity and capital rotation speed | Liquidity Regime |
-| **2** | `ath_drawdown_depth` | Cyclical trauma and structural capital impairment from historical peak | Tail-Risk Drawdown |
-| **3** | `volume_to_fdv_ratio` | Trading liquidity normalized against full diluted capital base | Liquidity & Dilution |
-| **4** | `circulating_supply_ratio` | Low float percentage drives violent squeeze-and-dump mechanics | Tail-Risk & Overhang |
-| **5** | `corwin_schultz_spread` | Microstructure bid-ask friction derived from daily volatility | Liquidity & Spread |
+| **1** | `atl_expansion_log` | How far the price has risen above its all-time low | Both tasks |
+| **2** | `log_market_cap` | Asset size | Both tasks |
+| **3** | `market_cap_velocity_ratio` | Size of the 24-hour market-cap move | Liquidity regime |
+| **4** | `corwin_schultz_spread` | High-low range proxy for trading friction | Liquidity regime |
+| **5** | `fdv_overhang_multiplier` | Future dilution from token unlocks | Tail-risk drawdown |
 
 ---
 
